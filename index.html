@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>عرض ملف PDF احترافي</title>
+    <title>قارئ ملفات PDF التفاعلي</title>
     <style>
-        /* تنسيقات عامة */
+        /* التنسيقات العامة */
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             margin: 0;
@@ -16,12 +16,14 @@
             height: 100vh;
         }
 
-        /* الهيدر (الشريط العلوي) */
+        /* الهيدر وزرار الرفع */
         header {
             background-color: #2c3e50;
             color: white;
             padding: 15px 20px;
-            text-align: center;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
             box-shadow: 0 2px 5px rgba(0,0,0,0.1);
         }
 
@@ -30,7 +32,28 @@
             font-size: 1.5rem;
         }
 
-        /* حاوية الـ PDF */
+        /* تنسيق زرار اختيار الملف */
+        .upload-btn {
+            background-color: #27ae60;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.3s;
+            border: 2px solid #2ecc71;
+        }
+
+        .upload-btn:hover {
+            background-color: #2ecc71;
+        }
+
+        /* إخفاء زرار الرفع الافتراضي بتاع المتصفح لأنه شكله وحش */
+        input[type="file"] {
+            display: none;
+        }
+
+        /* حاوية العرض */
         .pdf-container {
             flex-grow: 1;
             display: flex;
@@ -39,6 +62,20 @@
             box-sizing: border-box;
         }
 
+        /* رسالة البداية */
+        .placeholder {
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #7f8c8d;
+            font-size: 1.2rem;
+            border: 2px dashed #bdc3c7;
+            border-radius: 8px;
+            background-color: white;
+        }
+
+        /* قارئ الـ PDF (مخفي في البداية) */
         iframe {
             width: 100%;
             height: 100%;
@@ -46,32 +83,12 @@
             border-radius: 8px;
             box-shadow: 0 4px 15px rgba(0,0,0,0.1);
             background-color: white;
+            display: none; 
         }
 
-        /* زرار التحميل الاحتياطي */
-        .fallback {
-            text-align: center;
-            padding: 20px;
-            background: white;
-            border-radius: 8px;
-            margin-top: 10px;
-        }
-
-        .btn-download {
-            background-color: #3498db;
-            color: white;
-            padding: 10px 25px;
-            text-decoration: none;
-            border-radius: 5px;
-            transition: background 0.3s;
-        }
-
-        .btn-download:hover {
-            background-color: #2980b9;
-        }
-
-        /* تحسينات للموبايل */
+        /* تظبيط الموبايل */
         @media (max-width: 600px) {
+            header { flex-direction: column; gap: 15px; }
             header h1 { font-size: 1.2rem; }
             .pdf-container { padding: 10px; }
         }
@@ -81,16 +98,49 @@
 
     <header>
         <h1>المستعرض الذكي للملفات</h1>
+        <label class="upload-btn">
+            اختر ملف PDF 📁
+            <input type="file" id="pdfInput" accept="application/pdf">
+        </label>
     </header>
 
     <div class="pdf-container">
-        <iframe src="your-file.pdf#toolbar=1" type="application/pdf">
-            <div class="fallback">
-                <p>متصفحك لا يدعم عرض الملفات مباشرة.</p>
-                <a href="your-file.pdf" class="btn-download" download>تحميل الملف PDF</a>
-            </div>
-        </iframe>
+        <div id="placeholder" class="placeholder">
+            الرجاء اختيار ملف PDF لعرضه هنا
+        </div>
+        
+        <iframe id="pdfViewer" src=""></iframe>
     </div>
+
+    <script>
+        // بنمسك العناصر من الـ HTML
+        const pdfInput = document.getElementById('pdfInput');
+        const pdfViewer = document.getElementById('pdfViewer');
+        const placeholder = document.getElementById('placeholder');
+
+        // لما المستخدم يختار ملف، بننفذ الأوامر دي
+        pdfInput.addEventListener('change', function(event) {
+            const file = event.target.files[0]; // بناخد أول ملف اتحدد
+
+            // نتأكد إن الملف موجود وإنه بصيغة PDF
+            if (file && file.type === 'application/pdf') {
+                // بنعمل رابط مؤقت للملف جوه المتصفح
+                const fileURL = URL.createObjectURL(file);
+                
+                // بنحط الرابط المؤقت ده في الـ iframe
+                pdfViewer.src = fileURL + '#toolbar=1';
+                
+                // بنخفي رسالة البداية ونظهر الـ iframe
+                placeholder.style.display = 'none';
+                pdfViewer.style.display = 'block';
+            } else {
+                // لو اختار صورة أو ملف وورد بنطلعله تنبيه
+                alert('لو سمحت، اختار ملف بصيغة PDF فقط.');
+                // بنفضي الاختيار عشان يقدر يختار تاني
+                pdfInput.value = ''; 
+            }
+        });
+    </script>
 
 </body>
 </html>

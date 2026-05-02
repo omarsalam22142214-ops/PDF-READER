@@ -1,154 +1,395 @@
-<html lang="ar" dir="rtl"><head>
+<html lang="ar" dir="rtl">
+<head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>قارئ ملفات PDF التفاعلي</title>
+    <title>المستعرض الذكي للملفات - مهندس عمر</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.21/mammoth.browser.min.js"></script>
+
     <style>
-        /* التنسيقات العامة */
+        :root {
+            --bg-color: #f4f7f6;
+            --text-color: #2c3e50;
+            --header-bg: #ffffff;
+            --header-text: #2c3e50;
+            --card-bg: #ffffff;
+            --placeholder-text: #7f8c8d;
+            --border-color: #bdc3c7;
+            
+            --primary-green: #27ae60;
+            --primary-green-hover: #2ecc71;
+            --primary-blue: #3498db;
+            --primary-blue-hover: #2980b9;
+            --primary-orange: #f39c12;
+            --primary-orange-hover: #e67e22;
+            --tab-active: #3498db;
+            --btn-text: #ffffff;
+        }
+
+        body.dark-mode {
+            --bg-color: #121212;
+            --text-color: #ecf0f1;
+            --header-bg: #1e1e1e;
+            --header-text: #ecf0f1;
+            --card-bg: #1e1e1e;
+            --placeholder-text: #95a5a6;
+            --border-color: #333333;
+            --tab-active: #2980b9;
+        }
+
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             margin: 0;
             padding: 0;
-            background-color: #f4f7f6;
+            background-color: var(--bg-color);
+            color: var(--text-color);
             display: flex;
             flex-direction: column;
             height: 100vh;
+            overflow: hidden;
+            transition: background-color 0.3s ease, color 0.3s ease;
         }
 
-        /* الهيدر وزرار الرفع */
         header {
-            background-color: #2c3e50;
-            color: white;
-            padding: 15px 20px;
+            background-color: var(--header-bg);
+            color: var(--header-text);
+            padding: 10px 20px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            z-index: 100;
         }
 
-        header h1 {
-            margin: 0;
-            font-size: 1.5rem;
-        }
+        header h1 { margin: 0; font-size: 1.4rem; font-weight: bold; }
+        .controls { display: flex; gap: 10px; align-items: center; }
 
-        /* تنسيق زرار اختيار الملف */
-        .upload-btn {
-            background-color: #27ae60;
-            color: white;
-            padding: 10px 20px;
+        .btn {
+            padding: 8px 16px;
             border-radius: 5px;
             cursor: pointer;
             font-weight: bold;
-            transition: background 0.3s;
-            border: 2px solid #2ecc71;
-        }
-
-        .upload-btn:hover {
-            background-color: #2ecc71;
-        }
-
-        /* إخفاء زرار الرفع الافتراضي بتاع المتصفح لأنه شكله وحش */
-        input[type="file"] {
-            display: none;
-        }
-
-        /* حاوية العرض */
-        .pdf-container {
-            flex-grow: 1;
-            display: flex;
-            flex-direction: column;
-            padding: 20px;
-            box-sizing: border-box;
-        }
-
-        /* رسالة البداية */
-        .placeholder {
-            flex-grow: 1;
+            font-size: 0.9rem;
+            transition: background 0.3s, transform 0.1s;
+            border: none;
             display: flex;
             align-items: center;
-            justify-content: center;
-            color: #7f8c8d;
-            font-size: 1.2rem;
-            border: 2px dashed #bdc3c7;
-            border-radius: 8px;
-            background-color: white;
+            gap: 5px;
+        }
+        .btn:active { transform: scale(0.97); }
+
+        .upload-btn { background-color: var(--primary-green); color: var(--btn-text); border: 2px solid #2ecc71; }
+        .upload-btn:hover { background-color: var(--primary-green-hover); }
+
+        .download-btn { background-color: var(--primary-blue); color: var(--btn-text); border: 2px solid var(--primary-blue-hover); display: none; }
+        .download-btn:hover { background-color: var(--primary-blue-hover); }
+
+        .rename-btn { background-color: var(--primary-orange); color: var(--btn-text); border: 2px solid var(--primary-orange-hover); display: none; }
+        .rename-btn:hover { background-color: var(--primary-orange-hover); }
+
+        .theme-toggle-btn { background-color: transparent; color: var(--text-color); border: 1px solid var(--border-color); font-size: 1.2rem; padding: 8px; }
+        .theme-toggle-btn:hover { background-color: rgba(128, 128, 128, 0.1); }
+
+        input[type="file"] { display: none; }
+
+        .tabs-container {
+            display: flex; background-color: var(--header-bg); padding: 8px 20px; gap: 10px;
+            overflow-x: auto; border-bottom: 1px solid var(--border-color); white-space: nowrap; display: none;
+        }
+        .tabs-container::-webkit-scrollbar { height: 6px; }
+        .tabs-container::-webkit-scrollbar-track { background: transparent; }
+        .tabs-container::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 10px; }
+
+        .tab-btn {
+            background-color: var(--bg-color); color: var(--text-color); border: 1px solid var(--border-color);
+            padding: 6px 15px; border-radius: 5px; cursor: pointer; font-size: 0.9rem; transition: 0.2s ease;
+            max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .tab-btn:hover { background-color: rgba(128, 128, 128, 0.1); }
+        .tab-btn.active { background-color: var(--tab-active); color: white; border-color: var(--tab-active); }
+
+        .file-container {
+            flex-grow: 1; display: flex; flex-direction: column; padding: 0; overflow: hidden;
+            position: relative; background-color: var(--card-bg);
         }
 
-        /* قارئ الـ PDF (مخفي في البداية) */
-        iframe {
-            width: 100%;
-            height: 100%;
-            border: none;
-            border-radius: 8px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-            background-color: white;
-            display: none; 
+        .placeholder {
+            position: absolute; top: 20px; left: 20px; right: 20px; bottom: 20px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            color: var(--placeholder-text); font-size: 1.2rem; border: 2px dashed var(--border-color);
+            border-radius: 8px; background-color: var(--card-bg); text-align: center; gap: 15px; z-index: 10; 
         }
+        .placeholder-icon { font-size: 3rem; opacity: 0.5; }
 
-        /* تظبيط الموبايل */
+        iframe { width: 100%; height: 100%; border: none; display: none; }
+
+        .text-viewer {
+            width: 100%; height: 100%; padding: 40px; box-sizing: border-box; overflow-y: auto;
+            display: none; font-size: 1.1rem; line-height: 1.8; color: var(--text-color);
+        }
+        .text-viewer table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+        .text-viewer th, .text-viewer td { border: 1px solid var(--border-color); padding: 8px; }
+        .text-viewer img { max-width: 100%; height: auto; }
+
         @media (max-width: 600px) {
-            header { flex-direction: column; gap: 15px; }
-            header h1 { font-size: 1.2rem; }
-            .pdf-container { padding: 10px; }
+            header { padding: 10px; flex-wrap: wrap; gap: 10px; justify-content: center; }
+            header h1 { font-size: 1.1rem; width: 100%; text-align: center; }
+            .controls { justify-content: center; width: 100%; flex-wrap: wrap;}
+            .btn { padding: 6px 12px; font-size: 0.8rem; }
+            .text-viewer { padding: 20px; }
         }
     </style>
-<style>:is([id*='google_ads_iframe'],[id*='taboola-'],.taboolaHeight,.taboola-placeholder,#top-ad,#credential_picker_container,#credentials-picker-container,#credential_picker_iframe,[id*='google-one-tap-iframe'],#google-one-tap-popup-container,.google-one-tap__module,.google-one-tap-modal-div,#amp_floatingAdDiv,#ez-content-blocker-container) {display:none!important;min-height:0!important;height:0!important;}</style></head>
+</head>
 <body>
 
     <header>
         <h1>المستعرض الذكي للملفات</h1>
-        <label class="upload-btn">
-            اختر ملف PDF 📁
-            <input type="file" id="pdfInput" accept="application/pdf">
-        </label>
+        <div class="controls">
+            <button id="themeToggle" class="btn theme-toggle-btn" title="تبديل الوضع الليلي/النهاري">
+                <span id="themeIcon">🌙</span>
+            </button>
+
+            <button id="renameBtn" class="btn rename-btn" onclick="renameActiveFile()" title="إعادة تسمية الملف الحالي">
+                ✏️ إعادة تسمية
+            </button>
+
+            <button id="downloadBtn" class="btn download-btn" onclick="exportFullApp()" title="تصدير كل الملفات المرفوعة كأداة واحدة">
+                💾 حفظ الكل كملف واحد
+            </button>
+
+            <label class="btn upload-btn">
+                إضافة ملفات 📁
+                <input type="file" id="fileInput" accept=".pdf, .txt, .docx" multiple>
+            </label>
+        </div>
     </header>
 
-    <div class="pdf-container">
+    <div id="tabsContainer" class="tabs-container"></div>
+
+    <div class="file-container">
         <div id="placeholder" class="placeholder">
-            الرجاء اختيار ملف PDF لعرضه هنا
+            <div class="placeholder-icon" id="placeholderIcon">📄</div>
+            <span id="placeholderText">الرجاء اختيار ملفات (PDF, TXT, DOCX) من الأعلى للعرض.</span>
         </div>
         
-        <iframe id="pdfViewer" src=""></iframe>
+        <iframe id="pdfViewer" src="" title="عارض ملفات PDF"></iframe>
+        <div id="textViewer" class="text-viewer"></div>
     </div>
 
     <script>
-        // بنمسك العناصر من الـ HTML
-        const pdfInput = document.getElementById('pdfInput');
+        // المصفوفة دي هتشيل الملفات بالكامل مشفرة
+        let uploadedFiles = []; 
+        let activeFileIndex = -1; 
+
+        const fileInput = document.getElementById('fileInput');
         const pdfViewer = document.getElementById('pdfViewer');
+        const textViewer = document.getElementById('textViewer');
         const placeholder = document.getElementById('placeholder');
+        const placeholderText = document.getElementById('placeholderText');
+        const placeholderIcon = document.getElementById('placeholderIcon');
+        const tabsContainer = document.getElementById('tabsContainer');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const renameBtn = document.getElementById('renameBtn');
 
-        // لما المستخدم يختار ملف، بننفذ الأوامر دي
-        pdfInput.addEventListener('change', function(event) {
-            const file = event.target.files[0]; // بناخد أول ملف اتحدد
-
-            // نتأكد إن الملف موجود وإنه بصيغة PDF
-            if (file && file.type === 'application/pdf') {
-                // بنعمل رابط مؤقت للملف جوه المتصفح
-                const fileURL = URL.createObjectURL(file);
-                
-                // بنحط الرابط المؤقت ده في الـ iframe
-                pdfViewer.src = fileURL + '#toolbar=1';
-                
-                // بنخفي رسالة البداية ونظهر الـ iframe
-                placeholder.style.display = 'none';
-                pdfViewer.style.display = 'block';
-            } else {
-                // لو اختار صورة أو ملف وورد بنطلعله تنبيه
-                alert('لو سمحت، اختار ملف بصيغة PDF فقط.');
-                // بنفضي الاختيار عشان يقدر يختار تاني
-                pdfInput.value = ''; 
+        // =========================================
+        // 1. نظام التشغيل الذاتي (لو فتحت الملف المحفوظ)
+        // =========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            // لو المتصفح لقى ملفات متسيفة مسبقاً جوا الكود هيشغلها فوراً
+            if (window.PRELOADED_FILES && window.PRELOADED_FILES.length > 0) {
+                uploadedFiles = window.PRELOADED_FILES;
+                tabsContainer.style.display = 'flex';
+                downloadBtn.style.display = 'flex';
+                renameBtn.style.display = 'flex';
+                renderTabs();
+                openFile(0); // يفتح أول ملف أوتوماتيك
             }
         });
-    </script><footer style="background: rgba(13, 17, 30, 0.45); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px); border-top: 1px solid rgba(255, 255, 255, 0.15); padding: 30px 20px; text-align: center; color: #fff; margin-top: 40px; box-shadow: 0 -10px 30px rgba(0,0,0,0.5);">
-        <p style="font-size: 22px; font-weight: bold; text-shadow: 0 0 10px rgba(255,255,255,0.4); margin-bottom: 10px; letter-spacing: 1px;">© 2027 _ 2026 ENG OMAR TV. All Rights Reserved.</p>
-        <p style="color: #2ecc71; text-shadow: 0 0 10px rgba(46, 204, 113, 0.6); font-size: 18px; font-weight: bold; margin-bottom: 25px;">اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى سَيِّدِنَا مُحَمَّدٍ ﷺ</p>
-        
-        <div style="margin-top: 20px;">
-            <a href="https://t.me/livein2027" target="_blank" style="display: inline-block; background: rgba(10, 15, 25, 0.6); color: rgb(52, 152, 219); padding: 12px 30px; text-decoration: none; border-radius: 30px; font-size: 18px; font-weight: bold; border: 1.5px solid rgb(52, 152, 219); box-shadow: rgba(52, 152, 219, 0.4) 0px 0px 15px, rgba(52, 152, 219, 0.2) 0px 0px 10px inset; transition: 0.3s cubic-bezier(0.25, 0.8, 0.25, 1); transform: translateY(0px) scale(1);" onmouseover="this.style.background='rgba(52, 152, 219, 0.2)'; this.style.color='#fff'; this.style.boxShadow='0 0 25px #3498db, inset 0 0 15px #3498db'; this.style.transform='translateY(-3px) scale(1.05)';" onmouseout="this.style.background='rgba(10, 15, 25, 0.6)'; this.style.color='#3498db'; this.style.boxShadow='0 0 15px rgba(52, 152, 219, 0.4), inset 0 0 10px rgba(52, 152, 219, 0.2)'; this.style.transform='translateY(0) scale(1)';">
-                💬 تواصل مع المبرمج
-            </a>
-        </div>
-    </footer>
 
+        // =========================================
+        // 2. رفع الملفات وتشفيرها
+        // =========================================
+        fileInput.addEventListener('change', async function(event) {
+            const files = event.target.files;
+            if (files.length === 0) return;
 
+            // تغيير رسالة الواجهة وقت التحميل
+            placeholderIcon.textContent = '⏳';
+            placeholderText.textContent = 'جاري رفع وتشفير الملفات...';
 
-</body></html>
+            let newFilesAdded = false;
+
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                const ext = file.name.split('.').pop().toLowerCase();
+                
+                if (['pdf', 'txt', 'docx'].includes(ext)) {
+                    // تشفير الملف بالكامل لـ Base64
+                    const dataUrl = await new Promise((resolve) => {
+                        const reader = new FileReader();
+                        reader.onload = e => resolve(e.target.result);
+                        reader.readAsDataURL(file);
+                    });
+
+                    uploadedFiles.push({
+                        customName: file.name,
+                        ext: ext,
+                        dataUrl: dataUrl
+                    });
+                    newFilesAdded = true;
+                }
+            }
+
+            if (newFilesAdded) {
+                tabsContainer.style.display = 'flex';
+                downloadBtn.style.display = 'flex';
+                renameBtn.style.display = 'flex';
+                renderTabs();
+                openFile(uploadedFiles.length - 1);
+            } else {
+                alert('عذراً، يرجى اختيار ملفات بصيغة (PDF, TXT, DOCX) فقط.');
+                placeholderIcon.textContent = '📄';
+                placeholderText.textContent = 'الرجاء اختيار ملفات (PDF, TXT, DOCX) من الأعلى للعرض.';
+            }
+            fileInput.value = '';
+        });
+
+        function renderTabs() {
+            tabsContainer.innerHTML = '';
+            uploadedFiles.forEach((item, index) => {
+                const tabBtn = document.createElement('button');
+                tabBtn.className = 'tab-btn';
+                tabBtn.textContent = item.customName; 
+                tabBtn.title = item.customName; 
+                if (index === activeFileIndex) tabBtn.classList.add('active');
+                tabBtn.onclick = () => openFile(index);
+                tabsContainer.appendChild(tabBtn);
+            });
+        }
+
+        // =========================================
+        // 3. فتح الملف من البيانات المشفرة
+        // =========================================
+        async function openFile(index) {
+            activeFileIndex = index;
+            const item = uploadedFiles[index];
+
+            placeholder.style.display = 'none';
+
+            if (item.ext === 'pdf') {
+                textViewer.style.display = 'none';
+                pdfViewer.style.display = 'block';
+                pdfViewer.src = item.dataUrl + '#toolbar=1';
+            } 
+            else if (item.ext === 'txt') {
+                pdfViewer.style.display = 'none';
+                textViewer.style.display = 'block';
+                textViewer.innerHTML = 'جاري المعالجة... ⏳';
+                
+                // تحويل الشفرة لنص عادي
+                const response = await fetch(item.dataUrl);
+                const text = await response.text();
+                textViewer.innerHTML = `<pre style="white-space: pre-wrap; font-family: inherit; margin: 0;">${text}</pre>`;
+            } 
+            else if (item.ext === 'docx') {
+                pdfViewer.style.display = 'none';
+                textViewer.style.display = 'block';
+                textViewer.innerHTML = 'جاري معالجة الوورد... ⏳'; 
+                
+                const response = await fetch(item.dataUrl);
+                const buffer = await response.arrayBuffer();
+
+                mammoth.convertToHtml({arrayBuffer: buffer})
+                    .then(result => { textViewer.innerHTML = result.value; })
+                    .catch(err => { textViewer.innerHTML = '<span style="color:red;">حدث خطأ.</span>'; });
+            }
+
+            renderTabs();
+            setTimeout(() => {
+                const allTabs = document.querySelectorAll('.tab-btn');
+                if(allTabs[index]) allTabs[index].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+            }, 50);
+        }
+
+        // إعادة التسمية
+        function renameActiveFile() {
+            if (activeFileIndex === -1 || !uploadedFiles[activeFileIndex]) return;
+            const currentItem = uploadedFiles[activeFileIndex];
+            let baseName = currentItem.customName.replace(new RegExp(`\\.${currentItem.ext}$`, 'i'), '');
+            const newName = prompt('اكتب الاسم الجديد للملف:', baseName);
+            
+            if (newName !== null && newName.trim() !== '') {
+                let finalName = newName.trim();
+                if (!finalName.toLowerCase().endsWith(`.${currentItem.ext}`)) finalName += `.${currentItem.ext}`;
+                currentItem.customName = finalName;
+                renderTabs();
+            }
+        }
+
+        // =========================================
+        // 4. السحر: تصدير التطبيق بالملفات (محفظة كاملة)
+        // =========================================
+        function exportFullApp() {
+            if (uploadedFiles.length === 0) {
+                alert('مفيش ملفات عشان تحفظها يا هندسة!');
+                return;
+            }
+
+            // 1. بناخد نسخة طبق الأصل من واجهة التطبيق
+            const htmlClone = document.documentElement.cloneNode(true);
+
+            // 2. بننضف النسخة دي ونرجع شكلها لضبط المصنع عشان لما تفتح تبدأ على نضافة
+            htmlClone.querySelector('#tabsContainer').innerHTML = '';
+            htmlClone.querySelector('#tabsContainer').style.display = 'none';
+            htmlClone.querySelector('#pdfViewer').style.display = 'none';
+            htmlClone.querySelector('#pdfViewer').src = '';
+            htmlClone.querySelector('#textViewer').style.display = 'none';
+            htmlClone.querySelector('#textViewer').innerHTML = '';
+            htmlClone.querySelector('#placeholder').style.display = 'flex';
+            htmlClone.querySelector('#downloadBtn').style.display = 'none';
+            htmlClone.querySelector('#renameBtn').style.display = 'none';
+
+            // 3. بنحقن الملفات كلها كمتغير جافا سكريبت جوا النسخة المنسوخة
+            let dataScript = htmlClone.querySelector('#app-data');
+            if (!dataScript) {
+                dataScript = document.createElement('script');
+                dataScript.id = 'app-data';
+                htmlClone.querySelector('body').appendChild(dataScript);
+            }
+            // بنزرع المصفوفة پوریها هنا
+            dataScript.textContent = `window.PRELOADED_FILES = ${JSON.stringify(uploadedFiles)};`;
+
+            // 4. بنجمع الكود كله كملف HTML واحد 
+            const finalHtml = '<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n' + htmlClone.innerHTML + '\n</html>';
+
+            // 5. بنحمل الملف للمستخدم
+            const blob = new Blob([finalHtml], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = "محفظة_ملفاتي_الذكية.html";
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
+        // الوضع الليلي
+        const themeToggleBtn = document.getElementById('themeToggle');
+        const themeIcon = document.getElementById('themeIcon');
+        const body = document.body;
+
+        function updateThemeIcon(isDarkMode) { themeIcon.textContent = isDarkMode ? '☀️' : '🌙'; }
+
+        const savedTheme = localStorage.getItem('theme');
+        if (savedTheme === 'dark') { body.classList.add('dark-mode'); updateThemeIcon(true); } 
+        else { updateThemeIcon(false); }
+
+        themeToggleBtn.addEventListener('click', () => {
+            const isDark = body.classList.toggle('dark-mode');
+            updateThemeIcon(isDark);
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+        });
+    </script>
+</body>
+</html>
